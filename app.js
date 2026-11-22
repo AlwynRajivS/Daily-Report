@@ -146,12 +146,12 @@ async function reportTab(el) {
     (!$('#fq').value || (r.Name + r.FacultyID).toLowerCase().includes($('#fq').value.toLowerCase())));
   const group = () => { G = {}; cur.forEach(r => (G[r.Type + ' Activities – ' + r.Category] = G[r.Type + ' Activities – ' + r.Category] || []).push(r)); return G; };
   const sumRows = () => { const m = {}; cur.forEach(r => { const k = r.Type + '|' + r.Category; m[k] = (m[k] || 0) + 1; }); return cats.filter(c => !$('#ty').value || c.Type === $('#ty').value).map(c => [c.Type, c.Name, m[c.Type + '|' + c.Name] || 0]); };
-  const sumGrid = () => { const r = sumRows(), S = r.filter(x => x[0] === 'Student'), F = r.filter(x => x[0] === 'Faculty'), n = Math.max(S.length, F.length), g = [];
-    for (let i = 0; i < n; i++) g.push([S[i] ? i + 1 : '', S[i] ? S[i][1] : '', S[i] ? S[i][2] : '', F[i] ? i + 1 : '', F[i] ? F[i][1] : '', F[i] ? F[i][2] : '']);
-    g.push(['', 'Total', S.reduce((a, x) => a + x[2], 0), '', 'Total', F.reduce((a, x) => a + x[2], 0)]); return g; };
-  const sumHtml = () => { const g = sumGrid(); return `<table style="font-size:10pt"><tr><th colspan=3 align=center>Student Activities</th><th colspan=3 align=center>Faculty Activities</th></tr>
-    <tr><th width=6%>S.No</th><th>Category</th><th width=9%>Count</th><th width=6%>S.No</th><th>Category</th><th width=9%>Count</th></tr>` +
-    g.map((r, i) => `<tr>${r.map((c, j) => `<td${j % 3 !== 1 ? ' align=center' : ''}>${i === g.length - 1 ? '<b>' + esc(c) + '</b>' : esc(c)}</td>`).join('')}</tr>`).join('') + '</table>'; };
+  const sumHtml = () => { const r = sumRows();
+    const blk = (t, l) => { const a = r.filter(x => x[0] === t);
+      return `<table style="font-size:10pt"><tr><th colspan=3 align=center>${l}</th></tr><tr><th width=14%>S.No</th><th>Category</th><th width=18%>Count</th></tr>` +
+        a.map((x, i) => `<tr><td align=center>${i + 1}</td><td>${esc(x[1])}</td><td align=center>${x[2]}</td></tr>`).join('') +
+        `<tr><td></td><td><b>Total</b></td><td align=center><b>${a.reduce((n, x) => n + x[2], 0)}</b></td></tr></table>`; };
+    return `<table style="border:none;width:100%"><tr><td valign=top style="border:none;width:50%;padding:0 5pt 0 0">${blk('Faculty', 'Faculty Activities')}</td><td valign=top style="border:none;width:50%;padding:0 0 0 5pt">${blk('Student', 'Student Activities')}</td></tr></table>`; };
   const inst = () => { localStorage.inst = $('#in').value.trim(); return localStorage.inst || 'Department'; };
   const period = () => from === to ? fmt(from) : fmt(from) + ' to ' + fmt(to);
   async function load() {
@@ -177,10 +177,14 @@ async function reportTab(el) {
     const d = new jspdf.jsPDF(); d.setFont('times', 'bold'); d.setFontSize(15); d.text(inst(), 105, 16, { align: 'center' });
     d.setFontSize(12); d.text('Daily Activity Report', 105, 23, { align: 'center' }); d.setFont('times', 'normal'); d.text(period(), 105, 29, { align: 'center' });
     const st = { font: 'times', fontSize: 10.5, textColor: 0, lineColor: [0, 0, 0], lineWidth: .2 }, hs = { font: 'times', fontStyle: 'bold', fillColor: [109, 40, 217], textColor: 255 };
-    const gr = sumGrid(); d.autoTable({ startY: 35, theme: 'grid', styles: { ...st, fontSize: 10, cellPadding: 1.8 }, headStyles: { ...hs, halign: 'center' },
-      head: [[{ content: 'Student Activities', colSpan: 3 }, { content: 'Faculty Activities', colSpan: 3 }], ['S.No', 'Category', 'Count', 'S.No', 'Category', 'Count']], body: gr,
-      columnStyles: { 0: { cellWidth: 11, halign: 'center' }, 2: { cellWidth: 14, halign: 'center' }, 3: { cellWidth: 11, halign: 'center' }, 5: { cellWidth: 14, halign: 'center' } },
-      didParseCell: h => { if (h.section === 'body' && h.row.index === gr.length - 1) h.cell.styles.fontStyle = 'bold'; } });
+    const sr = sumRows(), y0 = 35;
+    const mk = (t, l, left, right) => { const a = sr.filter(x => x[0] === t);
+      d.autoTable({ startY: y0, theme: 'grid', margin: { left, right }, styles: { ...st, fontSize: 10, cellPadding: 1.8 }, headStyles: { ...hs, halign: 'center' },
+        head: [[{ content: l, colSpan: 3 }], ['S.No', 'Category', 'Count']], body: a.map((x, i) => [i + 1, x[1], x[2]]).concat([['', 'Total', a.reduce((n, x) => n + x[2], 0)]]),
+        columnStyles: { 0: { cellWidth: 11, halign: 'center' }, 2: { cellWidth: 14, halign: 'center' } },
+        didParseCell: h => { if (h.section === 'body' && h.row.index === a.length) h.cell.styles.fontStyle = 'bold'; } });
+      return d.lastAutoTable.finalY; };
+    const y1 = mk('Faculty', 'Faculty Activities', 14, 108), y2 = mk('Student', 'Student Activities', 108, 14); d.lastAutoTable.finalY = Math.max(y1, y2);
     Object.keys(G).forEach(k => d.autoTable({ startY: d.lastAutoTable.finalY + 8, theme: 'grid', styles: st, headStyles: hs,
       head: [[{ content: k + ' (' + G[k].length + ')', colSpan: 4, styles: { halign: 'left' } }], ['S.No', 'Date', 'Faculty', 'Details']],
       columnStyles: { 0: { cellWidth: 14 }, 1: { cellWidth: 24 }, 2: { cellWidth: 36 } }, body: G[k].map((r, i) => [i + 1, fmt(r.Date), r.Name, r.Details]) }));
