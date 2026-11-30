@@ -128,12 +128,16 @@ const mdHtml = t => t.split('\n').map(l => { l = l.trim(); if (!l) return ''; co
 
 async function reportTab(el) {
   const cats = (await api('cats')).filter(c => c.Active === 'Yes');
+  let users = [];
+  try { users = await api('users'); } catch (e) { users = []; }   // HOD may not have access, handled in load()
+  const sortU = a => a.sort((x, y) => String(x.Name).localeCompare(String(y.Name)));
+  const fqOpts = () => '<option value="">All Faculty</option>' + sortU(users).map(u => `<option value="${esc(u.FacultyID)}">${esc(u.Name)} (${esc(u.FacultyID)})</option>`).join('');
   let cur = [], from, to, G = {};
   el.innerHTML = `<div class="card"><h3>📊 Reports <small>(same date in both fields = single day)</small></h3><div class="g3">
   <label>From<input type="date" id="f" value="${today()}"></label><label>To<input type="date" id="t" value="${today()}"></label>
   <label>Type<select id="ty"><option value="">All</option><option>Student</option><option>Faculty</option></select></label>
   <label>Category<select id="ca"><option value="">All</option>${cats.map(c => `<option>${esc(c.Name)}</option>`).join('')}</select></label>
-  <label>Faculty<input id="fq" placeholder="Name / ID"></label></div>
+  <label>Faculty<select id="fq">${fqOpts()}</select></label></div>
   <label>Institution / Department name (report heading)<input id="in" value="${esc(localStorage.inst || '')}" placeholder="e.g. Department of Computer Science, ABC College"></label>
   <div class="row"><button id="ld">🔍 Load</button><button id="ca2" class="ghost">📋 Copy All</button><button id="wd" class="ghost">📄 Word</button><button id="pf" class="ghost">📕 PDF</button></div></div>
   <div id="ou"></div>
@@ -143,7 +147,7 @@ async function reportTab(el) {
   <div class="row"><button id="ai">✨ Generate AI Report</button></div><div id="ao"></div></div>`;
   $('#pv').value = localStorage.aip || 'gemini';
   const filt = rows => rows.filter(r => (!$('#ty').value || r.Type === $('#ty').value) && (!$('#ca').value || r.Category === $('#ca').value) &&
-    (!$('#fq').value || (r.Name + r.FacultyID).toLowerCase().includes($('#fq').value.toLowerCase())));
+    (!$('#fq').value || String(r.FacultyID) === $('#fq').value));
   const group = () => { G = {}; cur.forEach(r => (G[r.Type + ' Activities – ' + r.Category] = G[r.Type + ' Activities – ' + r.Category] || []).push(r)); return G; };
   const sumRows = () => { const m = {}; cur.forEach(r => { const k = r.Type + '|' + r.Category; m[k] = (m[k] || 0) + 1; }); return cats.filter(c => !$('#ty').value || c.Type === $('#ty').value).map(c => [c.Type, c.Name, m[c.Type + '|' + c.Name] || 0]); };
   const sumHtml = () => { const r = sumRows();
@@ -155,7 +159,14 @@ async function reportTab(el) {
   const inst = () => { localStorage.inst = $('#in').value.trim(); return localStorage.inst || 'Department'; };
   const period = () => from === to ? fmt(from) : fmt(from) + ' to ' + fmt(to);
   async function load() {
-    from = $('#f').value; to = $('#t').value; cur = filt(await api('range', { from, to })); group();
+    from = $('#f').value; to = $('#t').value;
+    const raw = await api('range', { from, to });
+    if (!users.length) {   // fallback: build the dropdown from faculty found in the data
+      const m = {}; raw.forEach(r => m[r.FacultyID] = r.Name);
+      users = Object.keys(m).map(id => ({ FacultyID: id, Name: m[id] }));
+      $('#fq').innerHTML = fqOpts();
+    }
+    cur = filt(raw); group();
     $('#ou').innerHTML = `<div class="stats"><div class="stat s1"><i>🧾</i><b data-n="${cur.length}">0</b><span>Total Entries</span></div><div class="stat s2"><i>🎓</i><b data-n="${cur.filter(r => r.Type === 'Student').length}">0</b><span>Student Activities</span></div><div class="stat s3"><i>👩‍🏫</i><b data-n="${cur.filter(r => r.Type === 'Faculty').length}">0</b><span>Faculty Activities</span></div><div class="stat s4"><i>👥</i><b data-n="${new Set(cur.map(r => r.FacultyID)).size}">0</b><span>Faculty Participated</span></div></div><div class="card"><h3>📊 Consolidated Summary</h3><div class="tw">${sumHtml()}</div></div>
     <div class="card"><h3>📝 Event-wise Details</h3>${Object.keys(G).map((k, gi) => `<h4>${esc(k)} <span class="badge">${G[k].length}</span> <button class="btn sm ghost" data-cg="${gi}">📋 Copy all</button></h4>` + G[k].map(r =>
       `<div class="item ${r.Type === 'Student' ? 'st' : 'fa'}"><small>${fmt(r.Date)} · <b>${esc(r.Name)}</b> (${esc(r.FacultyID)})</small><br>${nl(r.Details)}${r.FileURL ? `<br><a href="${r.FileURL}" target="_blank">📎 Proof</a>` : ''}
