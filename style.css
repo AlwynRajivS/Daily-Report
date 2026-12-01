@@ -78,6 +78,15 @@ tr:hover td{background:rgba(124,58,237,.05)}
 .item.st{border-left-color:var(--bl)}.item.fa{border-left-color:var(--pk)}
 .item a{color:var(--p);font-weight:600;text-decoration:none}.item a:hover{text-decoration:underline}
 
+/* tags, warnings, tagged items */
+.s5{background:linear-gradient(135deg,#f59e0b,#ef4444)}
+.badge.warn{background:linear-gradient(135deg,#f59e0b,#ef4444)}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}
+.tg{display:inline-flex;align-items:center;gap:6px;margin:0;padding:6px 12px;border-radius:20px;font-size:.8rem;font-weight:600;color:var(--tx);background:rgba(16,185,129,.12);border:1.5px solid var(--gr);cursor:pointer}
+.tg.maybe{background:rgba(245,158,11,.12);border-color:var(--or)}.tg.manual{background:rgba(59,130,246,.12);border-color:var(--bl)}
+.tg input{width:auto;margin:0}.tg small{font-weight:400}
+.item.tagged{border-left-color:var(--or)}
+
 /* modal & toast */
 .modal{position:fixed;inset:0;background:rgba(15,8,35,.6);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50;animation:fadeUp .25s both}
 .modal>div{background:var(--card);max-width:480px;width:100%;border-radius:24px;padding:24px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.4);animation:pop .35s cubic-bezier(.2,1.4,.4,1) both;border-top:6px solid var(--p)}
